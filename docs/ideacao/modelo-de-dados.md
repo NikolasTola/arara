@@ -1,7 +1,9 @@
 # Modelo de dados — (login e catálogo)
 
-> Atualizado em 03/11/2026 · Banco: PostgreSQL (Neon)
-> Versão do documento: 1.0.0
+> Atualizado em 12/11/2026 · Banco: PostgreSQL (Neon, região AWS São Paulo)
+> Versão do documento: 1.1.0
+
+Mudanças da versão 1.1.0: o perfil `dona` passa a ser `admin` (ADR-010); `deve_trocar_senha` nasce verdadeiro e a senha inicial é aleatória (ADR-011); a matriz de permissões saiu das pendências, porque já está definida no ADR-010.
 
 A v1 tem 14 tabelas, em três grupos:
 
@@ -211,8 +213,8 @@ Perfis de acesso dos usuários. Tabela global, sem `tenant_id`: os perfis são o
 | Campo | Tipo | Uso |
 | --- | --- | --- |
 | `id` | uuid | Identificador do perfil. |
-| `codigo` | text, único | Identificador fixo usado pelo código nas checagens de permissão: `dona`, `atendente`. Nunca muda. |
-| `nome` | text | Nome exibido: "Dona", "Atendente". |
+| `codigo` | text, único | Identificador fixo usado pelo código nas checagens de permissão: `admin`, `atendente`. Nunca muda. |
+| `nome` | text | Nome exibido: "Admin", "Atendente". |
 | `descricao` | text | O que o perfil pode fazer, em linguagem simples. |
 | `criado_em`, `atualizado_em` | timestamptz | Auditoria. |
 
@@ -227,10 +229,10 @@ Pessoas que entram no sistema. Cada usuário pertence a uma única loja.
 | `perfil_id` | uuid → `perfis.id` | Perfil de acesso. Define o que a pessoa pode fazer no sistema. |
 | `nome` | text | Nome exibido no sistema. |
 | `email` | text, único | Login. Único no sistema todo, sem diferenciar maiúsculas, para o login identificar a loja pelo e-mail. |
-| `senha` | text | Guarda a senha criptografada (hash), nunca a senha digitada. |
+| `senha` | text | Guarda a senha criptografada (hash), nunca a senha digitada. A senha inicial é aleatória, gerada pelo sistema. |
 | `ativo` | boolean | Bloqueia o acesso de quem saiu da loja sem apagar o histórico. |
 | `email_verificado_em` | timestamptz, opcional | Quando o e-mail foi confirmado. Vazio = não confirmado. |
-| `deve_trocar_senha` | boolean | Pede a troca de senha no próximo login, quando a conta é criada com senha provisória. Padrão: falso. |
+| `deve_trocar_senha` | boolean | Exige que o usuário defina a própria senha antes de usar o sistema. Padrão: verdadeiro, porque todo usuário nasce com senha aleatória. Volta a verdadeiro quando a senha é redefinida e passa a falso quando o usuário define a nova senha. |
 | `ultimo_acesso_em` | timestamptz, opcional | Data e hora do último login. |
 | `criado_em`, `atualizado_em` | timestamptz | Auditoria. |
 
@@ -380,8 +382,9 @@ O banco garante as regras críticas; o que depende de mais de uma tabela fica no
 | Só entra quem está ativo, em loja ativa | Sistema | O login exige `usuarios.ativo = true` e `tenants.situacao = 'ativa'`. |
 | Desativar um usuário encerra as sessões dele | Sistema | Ao desativar, as sessões abertas do usuário são apagadas. |
 | Senha nunca guardada em texto | Sistema | A coluna `senha` recebe só o hash da senha, gerado pelo backend antes de gravar. |
-| Toda loja tem ao menos uma dona ativa | Sistema | Não é possível desativar a última usuária com perfil `dona` nem mudar o perfil dela. |
-| Senha protegida contra tentativa e erro | Sistema | Mínimo de 8 caracteres e limite de tentativas de login por e-mail e por IP. |
+| Toda loja tem ao menos um admin ativo | Sistema | Não é possível desativar o último usuário ativo com perfil `admin` nem mudar o perfil dele. |
+| Senha protegida contra tentativa e erro | Sistema | Mínimo de 8 caracteres e limite de tentativas de login por e-mail e por IP. A contagem fica no banco, porque a API pode ter várias instâncias ao mesmo tempo. |
+| Só o usuário conhece a própria senha | Sistema | Ao criar ou redefinir, o sistema gera uma senha aleatória, mostra uma única vez a quem fez a operação e marca `deve_trocar_senha = true`. A redefinição encerra as sessões abertas. Não há recuperação de senha por e-mail. |
 | Perfil sempre válido | Banco | `usuarios.perfil_id` é chave estrangeira para `perfis`. |
 | Perfil e código nascem juntos | Processo | As linhas de `perfis` são criadas por migration, no mesmo deploy das permissões no código. O `codigo` nunca muda. |
 
@@ -420,7 +423,7 @@ O banco garante as regras críticas; o que depende de mais de uma tabela fica no
 
 | Regra | Onde | Como |
 | --- | --- | --- |
-| A loja nova já nasce pronta para uso | Sistema | Numa única transação: cria o tenant, o primeiro usuário administrador e liga o módulo `catalogo`. Tipos de item, grades e categorias são cadastrados depois pela própria loja. |
+| A loja nova já nasce pronta para uso | Sistema | Numa única transação: cria o tenant, o primeiro usuário com perfil `admin` (senha aleatória e `deve_trocar_senha = true`) e liga o módulo `catalogo`. Tipos de item, grades e categorias são cadastrados depois pela própria loja. |
 
 ---
 
@@ -429,7 +432,7 @@ O banco garante as regras críticas; o que depende de mais de uma tabela fica no
 | Tabela | Índice | Para quê |
 | --- | --- | --- |
 | Tabelas referenciadas por outras | Único em (`tenant_id`, `id`) | Permite as chaves estrangeiras compostas. |
-| `usuarios` | Único em `lower(email)`; (`tenant_id`, `perfil_id`) | Login e checagem da última dona ativa. |
+| `usuarios` | Único em `lower(email)`; (`tenant_id`, `perfil_id`) | Login e checagem do último admin ativo. |
 | `itens` | (`tenant_id`, `tipo_item_id`); trigrama (`pg_trgm`) em `nome` e `cor` | Filtro por tipo e busca por texto parcial, sem acento. |
 | `pecas` | Único em (`tenant_id`, `codigo`); (`tenant_id`, `item_id`); (`tenant_id`, `tamanho_id`) | Busca por código e por tamanho. |
 | `item_categorias` | (`tenant_id`, `categoria_id`) | Filtro por categoria. |
@@ -440,7 +443,7 @@ O banco garante as regras críticas; o que depende de mais de uma tabela fica no
 
 ## 8. Fora deste documento
 
-- **Matriz de permissões por perfil:** o que os perfis `dona` e `atendente` podem fazer em cada módulo. É a próxima etapa.
-- **Tabelas da biblioteca de autenticação:** sessões e pedidos de redefinição de senha.
+- **Permissões de cada perfil:** definidas no ADR-010 e no código, não em tabela.
+- **Tabelas da biblioteca de autenticação:** sessões e contagem de tentativas de login. Não há pedidos de redefinição de senha por e-mail (ADR-011).
 - **v2 — Reservas:** `clientes`, `reservas` e `reserva_pecas`, com bloqueio de conflito de datas. `pecas.situacao` ganha estados como prova, alugada e lavanderia.
 - **v3 — Financeiro:** pagamentos, sinal, caução e multas ligados à reserva.

@@ -1,9 +1,11 @@
 # Requisitos — (login e catálogo)
 
-> Atualizado em 04/11/2026 · SaaS de gestão para lojas de aluguel de vestidos
-> Versão do documento: 1.0.0
+> Atualizado em 12/11/2026 · SaaS de gestão para lojas de aluguel de vestidos
+> Versão do documento: 1.1.0
 
 A v1 entrega login e catálogo para a loja piloto. Os requisitos de reservas, financeiro e evolução do SaaS ficam no documento **Requisitos — próximas versões**.
+
+Mudanças da versão 1.1.0: requisitos de acesso alinhados aos perfis fixos (ADR-010) e ao fluxo de senhas (ADR-011); restrições de hospedagem atualizadas para o AWS Lambda em São Paulo (ADR-016); pendência RF-07 × RF-08 resolvida.
 
 **Prioridade:** **Essencial** = sem isso a v1 não vai ao ar · **Importante** = entra na v1 se couber · **Desejável** = pode ficar para depois.
 
@@ -22,18 +24,18 @@ A v1 tem 38 requisitos funcionais: 28 essenciais, 7 importantes e 3 desejáveis.
 
 ### Acesso e usuários
 
-O administrador da loja é o usuário cujo perfil tem permissão para gerenciar os outros usuários.
+Há dois perfis fixos (ADR-010). O **admin** faz toda a gestão da loja: usuários, configuração, etiquetas, itens, fotos, peças e importação. O **atendente** só consulta: busca, filtros, ficha do item, peça pelo código e compartilhamento de fotos. Neste documento, "administrador da loja" é o usuário com perfil admin, e os cadastros dos grupos Configuração da loja, Etiquetas, Catálogo e Importação são feitos só por ele.
 
 | ID | Requisito | Prioridade |
 | --- | --- | --- |
 | RF-01 | Entrar no sistema com e-mail e senha. | Essencial |
 | RF-02 | Sair do sistema, encerrando a sessão. | Essencial |
-| RF-03 | Liberar telas e ações conforme o perfil do usuário. | Essencial |
-| RF-04 | O administrador da loja cadastra usuários com nome, e-mail, perfil e senha inicial. | Importante |
+| RF-03 | Liberar telas e ações conforme o perfil do usuário: admin ou atendente. | Essencial |
+| RF-04 | O administrador da loja cadastra usuários com nome, e-mail e perfil. O sistema gera uma senha aleatória, exibida uma única vez para ser repassada ao usuário. | Importante |
 | RF-05 | O administrador da loja altera o nome e o perfil dos usuários e os desativa; a desativação encerra as sessões abertas. | Importante |
-| RF-06 | O administrador da loja redefine a senha dos usuários que gerencia. | Importante |
-| RF-07 | O usuário não altera o próprio nome nem a própria senha; essas mudanças são feitas pelo administrador. | Essencial |
-| RF-08 | Exigir a troca de senha no primeiro acesso de contas criadas com senha provisória. | Essencial |
+| RF-06 | O administrador da loja redefine a senha dos usuários da loja: o sistema gera uma nova senha aleatória, exibida uma única vez, e encerra as sessões abertas do usuário. | Importante |
+| RF-07 | O usuário não altera o próprio nome nem a própria senha; essas mudanças são feitas pelo administrador. A única exceção é a troca obrigatória do RF-08. | Essencial |
+| RF-08 | Exigir que o usuário defina a própria senha no primeiro acesso e no acesso seguinte a cada redefinição, antes de liberar qualquer tela. | Essencial |
 | RF-09 | Confirmar o e-mail do usuário por um link. | Desejável |
 
 ### Administração da plataforma
@@ -43,7 +45,7 @@ Feita pelo dono do SaaS, não pelas lojas.
 | ID | Requisito | Prioridade |
 | --- | --- | --- |
 | RF-10 | Criar uma loja numa única operação: tenant, primeiro usuário administrador e módulo catálogo ligado. | Essencial |
-| RF-11 | Redefinir a senha de qualquer usuário de uma loja, inclusive do administrador da loja. | Essencial |
+| RF-11 | Redefinir a senha de qualquer usuário de uma loja, inclusive do administrador da loja, com o mesmo fluxo do RF-06. | Essencial |
 | RF-12 | Suspender e reativar uma loja. | Importante |
 | RF-13 | Ligar e desligar módulos por loja. | Importante |
 | RF-14 | Agendar a desativação de um módulo para uma data e hora, em uma loja ou em todas. | Importante |
@@ -171,7 +173,7 @@ Os valores numéricos são metas iniciais; ajuste conforme o uso real da loja pi
 | --- | --- |
 | RNF-26 | Erros do frontend e do backend são enviados ao Sentry. |
 | RNF-27 | Logs estruturados, sempre com `tenant_id` e o identificador da requisição. |
-| RNF-28 | Alerta de orçamento na nuvem para avisar sobre qualquer cobrança acima de zero. |
+| RNF-28 | Alerta de orçamento na AWS (AWS Budgets) para avisar sobre qualquer cobrança acima de zero. |
 
 ---
 
@@ -182,13 +184,13 @@ Decisões já tomadas que limitam como o sistema é construído. Mudar qualquer 
 | ID | Restrição | Motivo |
 | --- | --- | --- |
 | R-01 | TypeScript no frontend e no backend. | Uma linguagem só, com tipos e validações compartilhados. |
-| R-02 | Backend em NestJS, como monólito modular, empacotado em container Docker. | Organização por módulos e portabilidade entre provedores. |
+| R-02 | Backend em NestJS, como monólito modular, executado no AWS Lambda por um adaptador e capaz de rodar também como servidor HTTP comum. | Organização por módulos, custo zero e portabilidade entre provedores. |
 | R-03 | Frontend em React (Vite), como site estático. | Sistema com login, sem necessidade de SEO; hospedagem gratuita. |
 | R-04 | PostgreSQL no Neon, num único banco compartilhado entre as lojas, com `tenant_id` e RLS. | Multi-tenant com isolamento garantido pelo banco e custo zero. |
-| R-05 | Hospedagem: Cloudflare Pages (frontend), Google Cloud Run (backend) e Cloudflare R2 (fotos). | Planos gratuitos que permitem uso comercial e escalam pagando por uso. |
+| R-05 | Hospedagem: Cloudflare Pages (frontend e proxy `/api`), AWS Lambda com Function URL (backend) e Cloudflare R2 (fotos e backups). Infraestrutura da AWS descrita com o AWS CDK. | Planos gratuitos que permitem uso comercial e escalam pagando por uso. |
 | R-06 | Autenticação com biblioteca open source rodando no próprio backend. | Sem custo por usuário e sem dependência de fornecedor. |
 | R-07 | Custo de infraestrutura zero na fase piloto; o único gasto previsto é o domínio. | Validar o produto antes de investir. |
-| R-08 | Backend e banco hospedados nos EUA. | O plano gratuito do Cloud Run só vale em regiões americanas; a latência maior é aceita. |
+| R-08 | Backend e banco hospedados em São Paulo (AWS `sa-east-1`). | As franquias gratuitas do Lambda e do Neon valem nessa região, e a loja tem resposta mais rápida. |
 | R-09 | Sem SLA de disponibilidade e com atraso na primeira requisição após inatividade. | Limitações dos planos gratuitos. |
 | R-10 | Um único desenvolvedor. | Prioriza ferramentas produtivas e evita infraestrutura que não seja necessária agora. |
 | R-11 | Escopo da v1: login e catálogo. Reservas e financeiro ficam para a v2 e a v3. | Colocar a loja piloto para usar o sistema o quanto antes. |
@@ -200,4 +202,4 @@ Decisões já tomadas que limitam como o sistema é construído. Mudar qualquer 
 
 ## 4. Pendências
 
-- **RF-08 × RF-07:** o RF-07 diz que o usuário não altera a própria senha, mas o RF-08 exige a troca no primeiro acesso. Decidir se a troca no primeiro acesso fica como exceção ou se o RF-08 sai. Sem o RF-08, o administrador conhece a senha de todos os usuários.
+Nenhuma. O conflito entre o RF-07 e o RF-08 foi resolvido pelo ADR-011: a troca de senha no primeiro acesso é a única exceção ao RF-07.
