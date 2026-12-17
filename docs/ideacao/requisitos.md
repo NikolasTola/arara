@@ -1,9 +1,11 @@
 # Requisitos — (login e catálogo)
 
-> Atualizado em 12/11/2026 · SaaS de gestão para lojas de aluguel de vestidos
-> Versão do documento: 1.1.0
+> Atualizado em 17/12/2026 · SaaS de gestão para lojas de aluguel de vestidos
+> Versão do documento: 1.2.0
 
 A v1 entrega login e catálogo para a loja piloto. Os requisitos de reservas, financeiro e evolução do SaaS ficam no documento **Requisitos — próximas versões**.
+
+Mudanças da versão 1.2.0: a API e o banco saem de São Paulo e vão para a Virgínia do Norte (AWS `us-east-1`), conforme o ADR-016 (R-08).
 
 Mudanças da versão 1.1.0: requisitos de acesso alinhados aos perfis fixos (ADR-010) e ao fluxo de senhas (ADR-011); restrições de hospedagem atualizadas para o AWS Lambda em São Paulo (ADR-016); pendência RF-07 × RF-08 resolvida.
 
@@ -190,7 +192,7 @@ Decisões já tomadas que limitam como o sistema é construído. Mudar qualquer 
 | R-05 | Hospedagem: Cloudflare Pages (frontend e proxy `/api`), AWS Lambda com Function URL (backend) e Cloudflare R2 (fotos e backups). Infraestrutura da AWS descrita com o AWS CDK. | Planos gratuitos que permitem uso comercial e escalam pagando por uso. |
 | R-06 | Autenticação com biblioteca open source rodando no próprio backend. | Sem custo por usuário e sem dependência de fornecedor. |
 | R-07 | Custo de infraestrutura zero na fase piloto; o único gasto previsto é o domínio. | Validar o produto antes de investir. |
-| R-08 | Backend e banco hospedados em São Paulo (AWS `sa-east-1`). | As franquias gratuitas do Lambda e do Neon valem nessa região, e a loja tem resposta mais rápida. |
+| R-08 | Backend e banco hospedados na mesma região, a Virgínia do Norte (AWS `us-east-1`). | Com a API e o banco juntos, as consultas são rápidas; as franquias gratuitas do Lambda e do Neon valem nessa região, que tem os menores preços acima das franquias e todos os serviços da AWS. |
 | R-09 | Sem SLA de disponibilidade e com atraso na primeira requisição após inatividade. | Limitações dos planos gratuitos. |
 | R-10 | Um único desenvolvedor. | Prioriza ferramentas produtivas e evita infraestrutura que não seja necessária agora. |
 | R-11 | Escopo da v1: login e catálogo. Reservas e financeiro ficam para a v2 e a v3. | Colocar a loja piloto para usar o sistema o quanto antes. |

@@ -1,9 +1,11 @@
 # Custos
 
-> Atualizado em 12/11/2026 · SaaS de gestão para lojas de aluguel de vestidos
-> Versão do documento: 1.1.0
+> Atualizado em 17/12/2026 · SaaS de gestão para lojas de aluguel de vestidos
+> Versão do documento: 1.2.0
 
 Na fase piloto, com uma loja, a v1 custa cerca de **R$ 3,36 por mês (R$ 40 por ano)**: R$ 40 por ano do domínio, quando ele for registrado, e alguns centavos de armazenamento dos pacotes de deploy na AWS. Todo o resto cabe nos planos gratuitos com folga. O primeiro custo relevante é o banco de dados, quando o sistema crescer para algumas lojas. Este documento cobre só a infraestrutura; o tempo de desenvolvimento não entra.
+
+Mudanças da versão 1.2.0: a API (Lambda) e o banco (Neon) saem de São Paulo e vão para a Virgínia do Norte (`us-east-1`), conforme o ADR-016. Os valores foram mantidos: as franquias gratuitas são as mesmas em todas as regiões e o Neon cobra o mesmo preço em todas elas. O S3 em `us-east-1` é mais barato que em São Paulo, então os R$ 0,03 de pacotes de deploy passam a ser uma estimativa um pouco acima do real.
 
 Mudanças da versão 1.1.0: a API saiu do Google Cloud Run e foi para o AWS Lambda em São Paulo (ADR-016). Com isso, o tráfego da API para o Brasil, que o Google cobrava, passou a ser gratuito, e o Artifact Registry deixou de existir.
 
@@ -110,7 +112,7 @@ O plano gratuito do Neon cobre até 100 CU-h por mês, o que equivale a cerca de
 - **A conta da AWS precisa ir para o plano pago antes de 6 meses.** Contas criadas a partir de 15/07/2025 começam no plano gratuito, que termina em 6 meses ou quando os créditos acabam, o que vier primeiro. Depois disso, a conta fica fechada até ser migrada. Migrar para o plano pago não gera cobrança por si só: as franquias permanentes continuam valendo, e os créditos que sobrarem podem ser usados até 12 meses após a criação da conta.
 - **Alerta de orçamento obrigatório (RNF-28).** Configure no AWS Budgets um orçamento de US$ 1 por mês, com aviso por e-mail assim que houver qualquer gasto real, e ative os alertas de uso da franquia gratuita.
 - **A Function URL é pública.** A API recusa chamadas que não vêm do proxy (ADR-016), mas cada chamada recusada ainda conta como requisição do Lambda. Um ataque de volume custaria centavos de dólar por milhão de requisições, e o alerta de orçamento avisaria.
-- **Preços acima das franquias.** Em São Paulo, os preços do Lambda acima das franquias são maiores que na Virgínia (`us-east-1`). Isso só pesa depois de cerca de 33 lojas, e mudar de região é simples (ADR-005 e ADR-016).
+- **Região e latência.** A API e o banco ficam na Virgínia do Norte (`us-east-1`), que tem os menores preços do Lambda acima das franquias. Como os dois estão na mesma região, as consultas ao banco são rápidas; só a chamada do navegador à API percorre a distância até o Brasil, cerca de 100 a 150 ms a mais por requisição, dentro da meta do RNF-10 (ADR-016).
 
 Ações para manter o custo baixo:
 

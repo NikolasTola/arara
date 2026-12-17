@@ -1,8 +1,8 @@
 # ADRs — decisões de arquitetura
 
-> Atualizado em 04/11/2026 · SaaS de gestão para lojas de aluguel de vestidos
+> Atualizado em 17/12/2026 · SaaS de gestão para lojas de aluguel de vestidos
 
-Registro das 15 decisões técnicas tomadas até aqui. Cada ADR traz o contexto, a decisão, as alternativas descartadas e as consequências. Uma decisão aceita só muda com um novo ADR que a substitua.
+Registro das 16 decisões técnicas tomadas até aqui. Cada ADR traz o contexto, a decisão, as alternativas descartadas e as consequências. Uma decisão aceita só muda com um novo ADR que a substitua.
 
 ## Índice
 
@@ -13,7 +13,7 @@ Registro das 15 decisões técnicas tomadas até aqui. Cada ADR traz o contexto,
 | [ADR-003](#adr-003--monólito-modular-em-nestjs) | Monólito modular em NestJS | 24/10/2026 | Aceita |
 | [ADR-004](#adr-004--frontend-react-vite-no-cloudflare-pages) | Frontend React (Vite) no Cloudflare Pages | 24/10/2026 | Aceita |
 | [ADR-005](#adr-005--postgresql-no-neon) | PostgreSQL no Neon | 24/10/2026 | Aceita |
-| [ADR-006](#adr-006--backend-em-container-no-google-cloud-run) | Backend em container no Google Cloud Run | 24/10/2026 | Em revisão |
+| [ADR-006](#adr-006--backend-em-container-no-google-cloud-run) | Backend em container no Google Cloud Run | 24/10/2026 | Substituída pelo ADR-016 |
 | [ADR-007](#adr-007--fotos-no-cloudflare-r2) | Fotos no Cloudflare R2 | 24/10/2026 | Aceita |
 | [ADR-008](#adr-008--infraestrutura-de-custo-quase-zero-e-portável) | Infraestrutura de custo quase zero e portável | 24/10/2026 | Aceita |
 | [ADR-009](#adr-009--autenticação-com-biblioteca-open-source-no-backend) | Autenticação com biblioteca open source no backend | 24/10/2026 | Aceita |
@@ -23,8 +23,9 @@ Registro das 15 decisões técnicas tomadas até aqui. Cada ADR traz o contexto,
 | [ADR-013](#adr-013--catálogo-em-três-níveis-tipo-item-e-peça) | Catálogo em três níveis: tipo, item e peça | 03/11/2026 | Aceita |
 | [ADR-014](#adr-014--convenções-de-dados) | Convenções de dados | 03/11/2026 | Aceita |
 | [ADR-015](#adr-015--operação-e-qualidade) | Operação e qualidade | 04/11/2026 | Aceita |
+| [ADR-016](#adr-016--api-no-aws-lambda-com-api-e-banco-em-us-east-1) | API no AWS Lambda, com API e banco em `us-east-1` | 17/12/2026 | Aceita |
 
-O ADR-006 está em revisão porque a região do backend depende de confirmar se São Paulo tem franquia gratuita no Cloud Run.
+O ADR-006 foi substituído pelo ADR-016: a API saiu do Google Cloud Run e foi para o AWS Lambda, e todos os recursos da AWS ficam na Virgínia do Norte (`us-east-1`).
 
 ---
 
@@ -86,6 +87,8 @@ O ADR-006 está em revisão porque a região do backend depende de confirmar se 
 
 ### ADR-006 · Backend em container no Google Cloud Run
 
+**Status:** substituída pelo [ADR-016](#adr-016--api-no-aws-lambda-com-api-e-banco-em-us-east-1) em 17/12/2026.
+
 **Decisão:** a API roda num container Docker no Cloud Run, que escala a zero quando não há uso. Região atual: EUA.
 
 **Em revisão:** a tabela de preços mostra franquia gratuita também em regiões de segunda faixa. Se São Paulo tiver franquia, backend e banco devem ir para lá.
@@ -107,6 +110,35 @@ O ADR-006 está em revisão porque a região do backend depende de confirmar se 
 **Decisão:** na fase piloto, só planos gratuitos que permitem uso comercial. Cada componente usa um padrão aberto (Postgres, Docker, API do S3), para trocar de provedor sem reescrever código. O único custo fixo é o domínio, de R$ 40 por ano.
 
 **Consequências:** custo estimado de R$ 3,62 por mês; sem garantia de disponibilidade; atrasos após períodos parados são aceitos; alerta de orçamento obrigatório no Google Cloud.
+
+### ADR-016 · API no AWS Lambda, com API e banco em `us-east-1`
+
+**Contexto:** o ADR-006 colocava a API num container no Google Cloud Run, nos EUA, e estava em revisão por causa da região e do tráfego para o Brasil, que o Google cobra. A API e o banco precisam ficar na mesma região: cada requisição faz várias consultas ao banco, e a distância entre os dois se soma a cada consulta.
+
+**Decisão:**
+
+- A API NestJS roda no AWS Lambda (Node.js 22, arm64, 512 MB, tempo limite de 30 segundos), pelo adaptador `@codegenie/serverless-express`, empacotada com esbuild num único arquivo. Ela continua capaz de rodar como servidor HTTP comum, no ambiente local.
+- A API é exposta por uma Function URL com autenticação `NONE`. O frontend chama `/api` no próprio endereço do site, e uma Pages Function do Cloudflare encaminha a chamada para a Function URL, com os cabeçalhos `x-arara-proxy` (segredo compartilhado) e `x-arara-ip`. A API recusa com 403 o que chega sem o cabeçalho do proxy. Não há CORS.
+- A infraestrutura da AWS é descrita com o AWS CDK v2 em TypeScript. O deploy é feito pelo GitHub Actions com OIDC (função `arara-github-deploy`), sem chaves da AWS guardadas.
+- Os segredos ficam no Systems Manager Parameter Store, em `/arara/producao/*`, como `SecureString`, e são lidos na inicialização do Lambda.
+- **Região:** todos os recursos da AWS ficam na **Virgínia do Norte (`us-east-1`)**. O projeto do Neon fica na mesma região, `us-east-1`.
+- O alerta de orçamento obrigatório do ADR-008 passa a ser feito no AWS Budgets, no lugar do Google Cloud.
+
+**Alternativas descartadas:**
+
+- Google Cloud Run (ADR-006): cobra o tráfego para o Brasil e exige um registro de imagens.
+- AWS em São Paulo (`sa-east-1`): menor latência para as lojas, mas preços maiores acima das franquias e menos serviços disponíveis.
+- API e banco em regiões diferentes: a distância entre os dois se soma a cada consulta.
+- API Gateway: custo e configuração a mais, sem necessidade, porque a Function URL atende.
+
+**Consequências:**
+
+- Custo zero na fase piloto: as franquias permanentes do Lambda (1 milhão de requisições e 400.000 GB-s por mês) valem em todas as regiões, e o Neon cobra o mesmo preço em todas elas.
+- Cada requisição vinda do Brasil leva cerca de 100 a 150 ms a mais de rede do que levaria em São Paulo, dentro da meta do RNF-10.
+- A inicialização a frio é cobrada, e a primeira requisição após um período parado demora mais (RNF-11).
+- A API não guarda estado entre requisições, não trabalha depois de responder e tem limite de 6 MB por requisição e por resposta.
+- A Function URL é pública: as chamadas recusadas pela API ainda contam como requisições do Lambda.
+- Mudar de região exige trocar a região da pilha do CDK e criar um projeto novo no Neon, com migração dos dados.
 
 ---
 

@@ -1,7 +1,9 @@
 # Modelo de dados — (login e catálogo)
 
-> Atualizado em 12/11/2026 · Banco: PostgreSQL (Neon, região AWS São Paulo)
-> Versão do documento: 1.1.0
+> Atualizado em 17/12/2026 · Banco: PostgreSQL (Neon, região AWS Virgínia do Norte, `us-east-1`)
+> Versão do documento: 1.1.1
+
+Mudanças da versão 1.1.1: o banco fica na região AWS Virgínia do Norte (`us-east-1`), junto da API (ADR-016).
 
 Mudanças da versão 1.1.0: o perfil `dona` passa a ser `admin` (ADR-010); `deve_trocar_senha` nasce verdadeiro e a senha inicial é aleatória (ADR-011); a matriz de permissões saiu das pendências, porque já está definida no ADR-010.
 

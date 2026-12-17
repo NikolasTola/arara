@@ -1,7 +1,7 @@
 # Backlog de desenvolvimento — v1
 
-> Atualizado em 12/11/2026 · Público: a IA que vai desenvolver o sistema, e quem revisa o trabalho dela.
-> Versão do documento: 2.0.0 · Infraestrutura: AWS Lambda e Neon em São Paulo (ADR-016)
+> Atualizado em 17/12/2026 · Público: a IA que vai desenvolver o sistema, e quem revisa o trabalho dela.
+> Versão do documento: 2.1.0 · Infraestrutura: AWS Lambda e Neon na Virgínia do Norte, `us-east-1` (ADR-016)
 
 Este backlog leva o projeto do repositório vazio até a v1 em uso na loja piloto. As tarefas estão **em ordem de execução**, da mais prioritária para a menos prioritária. Cada uma tem dependências, referências aos documentos do projeto e critérios de aceite verificáveis.
 
@@ -132,7 +132,7 @@ Escolhas de implementação que ainda não têm ADR (a tarefa DEV-002 registra c
 
 **Frontend:** mobile first (360 px), português do Brasil, seguir os wireframes em `docs/prototipos/v1/telas/`. Botões e menus de admin não aparecem para o atendente; o backend bloqueia de qualquer forma.
 
-**Ambientes:** `local` (API como servidor HTTP comum e Postgres no Docker) e `producao` (AWS Lambda e Neon em São Paulo). Na v1 não há ambiente de homologação; as prévias de PR do Cloudflare Pages ficam desativadas para não acessarem dados de produção.
+**Ambientes:** `local` (API como servidor HTTP comum e Postgres no Docker) e `producao` (AWS Lambda e Neon em `us-east-1`). Na v1 não há ambiente de homologação; as prévias de PR do Cloudflare Pages ficam desativadas para não acessarem dados de produção.
 
 ---
 
@@ -394,9 +394,9 @@ A administração da plataforma (criar e suspender lojas, módulos, redefinir qu
 **O que fazer (humano, seguindo `docs/operacao/configuracao-plataformas.md`, partes 4 a 9):**
 
 - AWS: criar a conta no plano gratuito, com lembrete para migrar para o plano pago antes de 6 meses; MFA no usuário raiz; usuário `arara-admin` para uso diário; orçamento de gasto zero no AWS Budgets.
-- AWS: bootstrap do CDK em `sa-east-1`, pelo CloudShell.
+- AWS: bootstrap do CDK em `us-east-1`, pelo CloudShell.
 - AWS: provedor OIDC do GitHub e função `arara-github-deploy`, que só aceita a branch `main` deste repositório e só pode assumir os papéis do bootstrap do CDK (`cdk-hnb659fds-*`).
-- Neon: projeto na região AWS São Paulo, com tamanho máximo de 0,25 CU.
+- Neon: projeto na região AWS US East (N. Virginia), `us-east-1`, com tamanho máximo de 0,25 CU.
 - Cloudflare R2: buckets `arara-fotos` e `arara-backups`, regra de 30 dias no `arara-backups`, CORS no `arara-fotos` e um token de acesso para cada bucket.
 - Sentry: projetos `arara-api` e `arara-web`.
 - Parameter Store: os 5 parâmetros iniciais em `/arara/producao/` (o `DATABASE_URL` entra na DEV-018).
@@ -437,7 +437,7 @@ A administração da plataforma (criar e suspender lojas, módulos, redefinir qu
 
 **O que fazer:**
 
-- Projeto AWS CDK v2 em TypeScript na pasta `infra/` (workspace do pnpm), com uma pilha `AraraApi` em `sa-east-1`:
+- Projeto AWS CDK v2 em TypeScript na pasta `infra/` (workspace do pnpm), com uma pilha `AraraApi` em `us-east-1`:
   - Função Lambda com runtime Node.js 22, arm64, 512 MB, tempo limite de 30 segundos e o pacote da DEV-010.
   - Function URL com autenticação `NONE` (a API faz a própria autenticação e recusa quem não vem do proxy).
   - Grupo de logs com retenção de 30 dias.
